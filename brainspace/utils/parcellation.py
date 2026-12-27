@@ -189,9 +189,10 @@ def map_to_labels(source_val, target_lab, mask=None, fill=0, axis=0,
                   source_lab=None):
     """Map data in source to target according to their labels.
 
-    Target labels are sorted in ascending order, such that the smallest label
-    indexes the value at position 0 in `source_val`. If `source_lab` is
-    specified, any label in `target_lab` must be in `source_lab`.
+    By default, source values correspond to the unique target labels in
+    ascending order. If `source_lab` is specified, each unmasked target
+    label must occur in `source_lab`. Its position in `source_lab` determines
+    the corresponding value in `source_val`.
 
     Parameters
     ----------
@@ -244,11 +245,13 @@ def map_to_labels(source_val, target_lab, mask=None, fill=0, axis=0,
         if not np.isin(ulab, source_lab).all():
             raise ValueError('Cannot find target labels in source labels.')
 
-        uq_sl, idx_sl = np.unique(source_lab, return_inverse=True)
+        uq_sl, idx_sl = np.unique(source_lab, return_index=True)
         if source_lab.size != uq_sl.size:
             raise ValueError('Source labels must have distinct labels.')
 
-        values2d = values2d[:, idx_sl]
+        # Find each unique target label's position in the original source.
+        source_idx = idx_sl[np.searchsorted(uq_sl, ulab)]
+        idx = source_idx[idx]
 
     mapped = values2d[:, idx]
     if source_val.ndim == 1:

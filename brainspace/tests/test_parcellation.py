@@ -163,6 +163,20 @@ testdata_map_labels = [
      np.array([1, 1, 2, np.nan, np.nan, 3], dtype=np.float64),
      None),
 
+    # Source labels in a cyclic permutation
+    (np.array([3, 1, 2]),
+     np.array([10, 20, 30, 10]),
+     {'source_lab': np.array([30, 10, 20])},
+     np.array([1, 2, 3, 1]),
+     None),
+
+    # Masking out a whole parcel must not shift the remaining values
+    (np.array([[1, 4], [2, 5], [3, 6]]),
+     np.array([30, 10, 20, 30]),
+     {'source_lab': np.array([10, 20, 30]), 'axis': 1, 'mask': 10, 'fill': -1},
+     np.array([[3, 6], [-1, -1], [2, 5], [3, 6]]),
+     None),
+
     # test source_lab.size != source_val.size
     (np.array([2, 1, 3], dtype=np.float64),
      np.array([1, 1, 2, 2, 0, 0], dtype=np.int64),
