@@ -133,11 +133,17 @@ def diffusion_mapping(adj, n_components=10, alpha=0.5, diffusion_time=0,
     ###########################################################
     # Diffusion operator
     # P(α) = D(α)^{−1}W(α)
+    # P(α) is not symmetric, so it cannot be passed to eigsh. Its symmetric
+    # conjugate S(α) = D(α)^{−1/2}W(α)D(α)^{−1/2} has the same eigenvalues, and
+    # if u is an eigenvector of S(α), D(α)^{−1/2}u is an eigenvector of P(α).
     if use_sparse:
-        d_alpha = np.power(adj.sum(axis=1).A1, -1)
+        d_alpha = np.power(adj.sum(axis=1).A1, -0.5)
         adj.data *= d_alpha[adj.row]
+        adj.data *= d_alpha[adj.col]
     else:
-        adj *= np.power(adj.sum(axis=1, keepdims=True), -1)
+        d_alpha = np.power(adj.sum(axis=1, keepdims=True), -0.5)
+        adj *= d_alpha.T
+        adj *= d_alpha
 
     ###########################################################
     # Step 4
@@ -160,7 +166,8 @@ def diffusion_mapping(adj, n_components=10, alpha=0.5, diffusion_time=0,
     ###########################################################
     # Step 5
     ###########################################################
-    # Force first eigenvector to be all ones.
+    # Force first eigenvector to be all ones. The first eigenvector of S(α) is
+    # proportional to D(α)^{1/2}, so this also maps the others back to P(α).
     v /= v[:, [0]]
 
     # Largest eigenvalue should be equal to one too

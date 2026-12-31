@@ -5,6 +5,7 @@ import sys
 
 import numpy as np
 from scipy.sparse import coo_matrix
+from scipy.special import comb
 
 from brainspace.gradient import compute_affinity
 from brainspace.gradient.alignment import (procrustes_alignment,
@@ -148,3 +149,38 @@ def test_embedding_gradient():
 
     assert gm_single.aligned_ is not None
     assert np.allclose(gm_single.aligned_, gm_list.aligned_[0])
+
+
+@pytest.mark.parametrize('sparse', [False, True])
+def test_diffusion_mapping_known_spectrum(sparse):
+    # Lazy Ehrenfest urn: the random walk on this weighted path graph has
+    # eigenvalues 1 - k/n and its first gradient is linear in the position.
+    n = 10
+    i = np.arange(n + 1)
+    w = comb(n - 1, i[:-1])
+    a = np.diag(comb(n, i)) + np.diag(w, 1) + np.diag(w, -1)
+    if sparse:
+        a = coo_matrix(a)
+
+    v, lam = emb.diffusion_mapping(a, n_components=3, alpha=0,
+                                   diffusion_time=1, random_state=0)
+    assert np.allclose(lam, [0.9, 0.8, 0.7])
+    steps = np.diff(v[:, 0])
+    assert np.allclose(steps, steps[0])
+
+
+@pytest.mark.parametrize('alpha', [0, 0.5, 1])
+def test_diffusion_mapping_eigenvectors(alpha):
+    # The gradients are eigenvectors of the random walk matrix, whatever the
+    # starting vector of the solver.
+    rs = np.random.RandomState(0)
+    x = rs.exponential(size=100)
+    a = np.exp(-(x[:, None] - x) ** 2)
+    d = a.sum(axis=1) ** -alpha
+    p = a * np.outer(d, d)
+    p /= p.sum(axis=1, keepdims=True)
+
+    for seed in range(2):
+        v, lam = emb.diffusion_mapping(a, n_components=3, alpha=alpha,
+                                       diffusion_time=1, random_state=seed)
+        assert np.allclose(p @ v, v * lam)
